@@ -76,20 +76,6 @@ app.get('/api/auth/profile', authenticateToken, (req, res) => {
 // RBAC TEST ROUTES
 // =====================================
 
-// เฉพาะ Admin
-app.get(
-    '/api/admin/dashboard',
-    authenticateToken,
-    authorizeRoles('admin'),
-    (req, res) => {
-        res.json({
-            success: true,
-            message: 'Welcome to Admin Dashboard',
-            user: req.user
-        });
-    }
-);
-
 // เฉพาะ Customer
 app.get(
     '/api/customer/dashboard',
