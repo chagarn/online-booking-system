@@ -1,4 +1,3 @@
-
 # Online Booking System
 
 A full-stack room booking application that allows customers to browse rooms, check availability, create bookings, and make simulated payments. Administrators can manage bookings, rooms, room types, users, and dashboard statistics.
@@ -22,6 +21,16 @@ A full-stack room booking application that allows customers to browse rooms, che
 - Manage users and roles
 - View recent bookings and booking trends
 
+## Screenshots
+
+### Admin Dashboard
+
+![Admin Dashboard](screenshots/admin-dashboard.png)
+
+### Customer Rooms
+
+![Customer Rooms](screenshots/customer-rooms.png)
+
 ## Technology Stack
 
 | Area | Technologies |
@@ -40,6 +49,7 @@ Online_Booking_System/
 ├── backend/
 ├── database/
 ├── frontend/
+├── screenshots/
 └── README.md
 ```
 
@@ -48,8 +58,8 @@ Online_Booking_System/
 ### 1. Clone the repository
 
 ```bash
-git clone YOUR_REPOSITORY_URL
-cd Online_Booking_System
+git clone https://github.com/chagarn/online-booking-system.git
+cd online-booking-system
 ```
 
 ### 2. Set up the backend
