@@ -91,6 +91,10 @@ online-booking-system/
 ├── screenshots/
 │   ├── admin-dashboard.png
 │   └── customer-rooms.png
+├── database/
+│   └── schema.sql
+├── docs/
+│   └── ER_DIAGRAM.md
 ├── API_DOCUMENTATION.md
 ├── README.md
 └── .gitignore
@@ -99,6 +103,15 @@ online-booking-system/
 ## API Documentation
 
 For the available API endpoints, HTTP methods, and access permissions, see [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
+
+## Database Documentation
+
+The database schema is designed using PostgreSQL with five main tables: `users`, `room_types`, `rooms`, `bookings`, and `payments`.
+
+- [Database Schema](database/schema.sql) – SQL script for creating the database structure, tables, constraints, and relationships.
+- [Entity Relationship Diagram (ER Diagram)](docs/ER_DIAGRAM.md) – Visual representation of database entities and relationships.
+
+The database includes primary keys, foreign keys, unique constraints, and an exclusion constraint to prevent overlapping active bookings for the same room.
 
 ## Getting Started
 
@@ -117,7 +130,17 @@ cd online-booking-system
 
 ### 2. Set up the database
 
-Create a PostgreSQL database named `booking_system` and configure your database connection.
+Create a PostgreSQL database named `booking_system`.
+
+Run the SQL script to create the database structure:
+
+```bash
+psql -U postgres -d booking_system -f database/schema.sql
+```
+
+Alternatively, open `database/schema.sql` in pgAdmin's Query Tool and execute the script.
+
+Configure your database connection in the backend `.env` file.
 
 ### 3. Set up the backend
 
