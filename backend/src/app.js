@@ -1,35 +1,41 @@
+
+const express = require('express');
+const cors = require('cors');
+
+const app = express();
+
+// Routes
+const authRoutes = require('./routes/authRoutes');
 const adminDashboardRoutes = require('./routes/adminDashboardRoutes');
 const adminUserRoutes = require('./routes/adminUserRoutes');
 const roomTypeRoutes = require('./routes/roomTypeRoutes');
 const adminRoomRoutes = require('./routes/adminRoomRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
-const adminBookingRoutes =require('./routes/adminBookingRoutes');
+const adminBookingRoutes = require('./routes/adminBookingRoutes');
 const bookingRoutes = require('./routes/bookingRoutes');
 const roomRoutes = require('./routes/roomRoutes');
-const express = require('express');
-const cors = require('cors');
-
-const pool = require('./config/db');
-
-const authRoutes = require('./routes/authRoutes');
-const authenticateToken = require('./middleware/authMiddleware');
-
-const app = express();
-const authorizeRoles = require('./middleware/roleMiddleware');
 
 // Middleware
+const authenticateToken = require('./middleware/authMiddleware');
+
+// Global Middleware
 app.use(cors());
 app.use(express.json());
-// Booking Routes
+
+// Main Routes
+app.use('/api/auth', authRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/rooms', roomRoutes);
-app.use('/api/admin/bookings', adminBookingRoutes);
 app.use('/api/payments', paymentRoutes);
+
+// Admin Routes
+app.use('/api/admin/bookings', adminBookingRoutes);
 app.use('/api/admin/rooms', adminRoomRoutes);
 app.use('/api/admin/room-types', roomTypeRoutes);
 app.use('/api/admin/users', adminUserRoutes);
 app.use('/api/admin/dashboard', adminDashboardRoutes);
-// หน้าแรก
+
+// Health Check
 app.get('/', (req, res) => {
     res.json({
         success: true,
@@ -37,33 +43,7 @@ app.get('/', (req, res) => {
     });
 });
 
-// ทดสอบ Database
-app.get('/api/db-test', async (req, res) => {
-    try {
-        const result = await pool.query(
-            'SELECT current_database() AS database_name'
-        );
-
-        res.json({
-            success: true,
-            message: 'Database connected successfully',
-            data: result.rows[0]
-        });
-
-    } catch (error) {
-        console.error('Database Error:', error.message);
-
-        res.status(500).json({
-            success: false,
-            message: 'Database connection failed'
-        });
-    }
-});
-
-// Authentication Routes
-app.use('/api/auth', authRoutes);
-
-// ทดสอบ Protected API
+// Get Authenticated User Profile
 app.get('/api/auth/profile', authenticateToken, (req, res) => {
     res.json({
         success: true,
@@ -71,37 +51,5 @@ app.get('/api/auth/profile', authenticateToken, (req, res) => {
         user: req.user
     });
 });
-
-// =====================================
-// RBAC TEST ROUTES
-// =====================================
-
-// เฉพาะ Customer
-app.get(
-    '/api/customer/dashboard',
-    authenticateToken,
-    authorizeRoles('customer'),
-    (req, res) => {
-        res.json({
-            success: true,
-            message: 'Welcome to Customer Dashboard',
-            user: req.user
-        });
-    }
-);
-
-// Admin และ Customer
-app.get(
-    '/api/dashboard',
-    authenticateToken,
-    authorizeRoles('admin', 'customer'),
-    (req, res) => {
-        res.json({
-            success: true,
-            message: 'Welcome to Dashboard',
-            user: req.user
-        });
-    }
-);
 
 module.exports = app;

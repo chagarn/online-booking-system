@@ -65,12 +65,6 @@ Authorization: Bearer <token>
 | GET | /admin/users/:id | Get user details | Admin |
 | PATCH | /admin/users/:id/role | Update user role | Admin |
 
-## Database API
-
-| Method | Endpoint | Description | Access |
-|---|---|---|---|
-| GET | /db-test | Test database connection | Public |
-
 ## Payment Notice
 
 Payments are simulated for demonstration purposes. No real financial transactions are processed.
