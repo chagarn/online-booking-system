@@ -9,23 +9,57 @@ const jwt = require('jsonwebtoken');
 
 const register = async (req, res) => {
     try {
-        const { full_name, email, password } = req.body;
+        const {
+            full_name,
+            email,
+            password
+        } = req.body || {};
 
-        // ตรวจสอบข้อมูล
-        if (!full_name || !email || !password) {
+        // ตรวจสอบชนิดข้อมูล
+        if (
+            typeof full_name !== 'string' ||
+            typeof email !== 'string' ||
+            typeof password !== 'string'
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid input data'
+            });
+        }
+
+        // ตรวจสอบข้อมูลที่จำเป็น
+        if (!full_name.trim() || !email.trim() || !password) {
             return res.status(400).json({
                 success: false,
                 message: 'Please provide all required fields'
             });
         }
 
-        if (full_name.trim().length === 0) {
+        const normalizedName = full_name.trim();
+        const normalizedEmail = email.trim().toLowerCase();
+
+        // ตรวจสอบความยาว Full Name
+        if (normalizedName.length > 100) {
             return res.status(400).json({
                 success: false,
-                message: 'Full name cannot be empty'
+                message: 'Full name must not exceed 100 characters'
             });
         }
 
+        // ตรวจสอบรูปแบบ Email
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (
+            normalizedEmail.length > 254 ||
+            !emailRegex.test(normalizedEmail)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid email address'
+            });
+        }
+
+        // ตรวจสอบความยาว Password
         if (password.length < 8) {
             return res.status(400).json({
                 success: false,
@@ -33,7 +67,13 @@ const register = async (req, res) => {
             });
         }
 
-        const normalizedEmail = email.trim().toLowerCase();
+        // bcrypt รองรับ Password สูงสุด 72 bytes
+        if (Buffer.byteLength(password, 'utf8') > 72) {
+            return res.status(400).json({
+                success: false,
+                message: 'Password must not exceed 72 bytes'
+            });
+        }
 
         // ตรวจสอบ Email ซ้ำ
         const existingUser = await pool.query(
@@ -52,21 +92,21 @@ const register = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 12);
 
         // บันทึก User ลง Database
-        // ไม่รับ role จากผู้ใช้ เพื่อป้องกันการสมัครเป็น admin
+        // กำหนด Role เป็น customer เท่านั้น
         const result = await pool.query(
             `INSERT INTO users
                 (full_name, email, password, role)
              VALUES ($1, $2, $3, $4)
              RETURNING user_id, full_name, email, role, created_at`,
             [
-                full_name.trim(),
+                normalizedName,
                 normalizedEmail,
                 hashedPassword,
                 'customer'
             ]
         );
 
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
             message: 'Registration successful',
             data: result.rows[0]
@@ -75,7 +115,7 @@ const register = async (req, res) => {
     } catch (error) {
         console.error('Register Error:', error.message);
 
-        // ป้องกันกรณีมีการสมัคร Email ซ้ำพร้อมกัน
+        // ป้องกันกรณีสมัคร Email ซ้ำพร้อมกัน
         if (error.code === '23505') {
             return res.status(409).json({
                 success: false,
@@ -83,7 +123,7 @@ const register = async (req, res) => {
             });
         }
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: 'Internal server error'
         });
@@ -97,9 +137,24 @@ const register = async (req, res) => {
 
 const login = async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const {
+            email,
+            password
+        } = req.body || {};
 
-        if (!email || !password) {
+        // ตรวจสอบชนิดข้อมูล
+        if (
+            typeof email !== 'string' ||
+            typeof password !== 'string'
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid input data'
+            });
+        }
+
+        // ตรวจสอบข้อมูลที่จำเป็น
+        if (!email.trim() || !password) {
             return res.status(400).json({
                 success: false,
                 message: 'Please provide email and password'
@@ -108,9 +163,37 @@ const login = async (req, res) => {
 
         const normalizedEmail = email.trim().toLowerCase();
 
+        // ตรวจสอบรูปแบบ Email
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (
+            normalizedEmail.length > 254 ||
+            !emailRegex.test(normalizedEmail)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid email address'
+            });
+        }
+
+        // ตรวจสอบ JWT Secret
+        if (!process.env.JWT_SECRET) {
+            console.error('JWT_SECRET is not configured');
+
+            return res.status(500).json({
+                success: false,
+                message: 'Internal server error'
+            });
+        }
+
         // ค้นหา User
         const result = await pool.query(
-            `SELECT user_id, full_name, email, password, role
+            `SELECT
+                user_id,
+                full_name,
+                email,
+                password,
+                role
              FROM users
              WHERE email = $1`,
             [normalizedEmail]
@@ -138,11 +221,6 @@ const login = async (req, res) => {
             });
         }
 
-        // ตรวจสอบ JWT Secret
-        if (!process.env.JWT_SECRET) {
-            throw new Error('JWT_SECRET is not configured');
-        }
-
         // สร้าง JWT Token
         const token = jwt.sign(
             {
@@ -156,7 +234,7 @@ const login = async (req, res) => {
             }
         );
 
-        res.json({
+        return res.status(200).json({
             success: true,
             message: 'Login successful',
             token,
@@ -171,7 +249,7 @@ const login = async (req, res) => {
     } catch (error) {
         console.error('Login Error:', error.message);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: 'Internal server error'
         });

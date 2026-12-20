@@ -13,6 +13,7 @@ const createPayment = async (req, res) => {
         'mock'
     ];
 
+    // ตรวจสอบ Booking ID
     if (!Number.isInteger(booking_id) || booking_id <= 0) {
         return res.status(400).json({
             success: false,
@@ -20,6 +21,7 @@ const createPayment = async (req, res) => {
         });
     }
 
+    // ตรวจสอบ Payment Method
     if (!allowedMethods.includes(payment_method)) {
         return res.status(400).json({
             success: false,
@@ -27,10 +29,16 @@ const createPayment = async (req, res) => {
         });
     }
 
-    const client = await pool.connect();
+    let client;
+    let transactionStarted = false;
 
     try {
+        // เชื่อมต่อ Database
+        client = await pool.connect();
+
+        // เริ่ม Transaction
         await client.query('BEGIN');
+        transactionStarted = true;
 
         // ตรวจสอบ Booking และล็อกข้อมูล
         const bookingResult = await client.query(
@@ -42,8 +50,10 @@ const createPayment = async (req, res) => {
             [booking_id, userId]
         );
 
+        // ตรวจสอบว่า Booking มีอยู่และเป็นของ User หรือไม่
         if (bookingResult.rows.length === 0) {
             await client.query('ROLLBACK');
+            transactionStarted = false;
 
             return res.status(404).json({
                 success: false,
@@ -53,8 +63,10 @@ const createPayment = async (req, res) => {
 
         const booking = bookingResult.rows[0];
 
+        // ตรวจสอบสถานะ Booking
         if (booking.status !== 'pending') {
             await client.query('ROLLBACK');
+            transactionStarted = false;
 
             return res.status(400).json({
                 success: false,
@@ -72,6 +84,7 @@ const createPayment = async (req, res) => {
 
         if (existingPayment.rows.length > 0) {
             await client.query('ROLLBACK');
+            transactionStarted = false;
 
             return res.status(409).json({
                 success: false,
@@ -97,7 +110,9 @@ const createPayment = async (req, res) => {
             [booking_id]
         );
 
+        // บันทึก Transaction
         await client.query('COMMIT');
+        transactionStarted = false;
 
         return res.status(201).json({
             success: true,
@@ -106,7 +121,17 @@ const createPayment = async (req, res) => {
         });
 
     } catch (error) {
-        await client.query('ROLLBACK');
+        // ยกเลิก Transaction หากเกิดข้อผิดพลาด
+        if (client && transactionStarted) {
+            try {
+                await client.query('ROLLBACK');
+            } catch (rollbackError) {
+                console.error(
+                    'Rollback Error:',
+                    rollbackError.message
+                );
+            }
+        }
 
         console.error('Create Payment Error:', error.message);
 
@@ -116,10 +141,14 @@ const createPayment = async (req, res) => {
         });
 
     } finally {
-        client.release();
+        // คืน Connection กลับสู่ Pool
+        if (client) {
+            client.release();
+        }
     }
 };
 
+// Customer ดูประวัติการชำระเงินของตัวเอง
 const getMyPayments = async (req, res) => {
     try {
         const userId = req.user.user_id;
@@ -133,10 +162,10 @@ const getMyPayments = async (req, res) => {
                 p.payment_method,
                 p.payment_status,
                 p.paid_at
-            FROM payments p
-            JOIN bookings b ON p.booking_id = b.booking_id
-            WHERE b.user_id = $1
-            ORDER BY p.paid_at DESC`,
+             FROM payments p
+             JOIN bookings b ON p.booking_id = b.booking_id
+             WHERE b.user_id = $1
+             ORDER BY p.paid_at DESC`,
             [userId]
         );
 

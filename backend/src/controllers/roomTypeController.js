@@ -40,26 +40,42 @@ const createRoomType = async (req, res) => {
             description,
             price_per_night,
             capacity
-        } = req.body;
+        } = req.body || {};
 
         // ตรวจสอบชื่อประเภทห้อง
         if (
             typeof type_name !== 'string' ||
-            !type_name.trim()
+            !type_name.trim() ||
+            type_name.trim().length > 100
         ) {
             return res.status(400).json({
                 success: false,
-                message: 'Room type name is required'
+                message: 'Room type name is required and must not exceed 100 characters'
+            });
+        }
+
+        // ตรวจสอบ Description
+        if (
+            description !== undefined &&
+            description !== null &&
+            typeof description !== 'string'
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Description must be a string'
             });
         }
 
         // ตรวจสอบราคา
+        const price = Number(price_per_night);
+
         if (
             price_per_night === undefined ||
             price_per_night === null ||
             price_per_night === '' ||
-            !Number.isFinite(Number(price_per_night)) ||
-            Number(price_per_night) < 0
+            !Number.isFinite(price) ||
+            price < 0 ||
+            price > 999999999
         ) {
             return res.status(400).json({
                 success: false,
@@ -70,7 +86,8 @@ const createRoomType = async (req, res) => {
         // ตรวจสอบจำนวนผู้เข้าพัก
         if (
             !Number.isInteger(capacity) ||
-            capacity <= 0
+            capacity <= 0 ||
+            capacity > 100
         ) {
             return res.status(400).json({
                 success: false,
@@ -90,8 +107,8 @@ const createRoomType = async (req, res) => {
             RETURNING *`,
             [
                 type_name.trim(),
-                description || null,
-                Number(price_per_night),
+                description?.trim() || null,
+                price,
                 capacity
             ]
         );
@@ -105,7 +122,6 @@ const createRoomType = async (req, res) => {
     } catch (error) {
         console.error('Create Room Type Error:', error.message);
 
-        // ตรวจสอบชื่อประเภทห้องซ้ำ
         if (error.code === '23505') {
             return res.status(409).json({
                 success: false,
@@ -131,7 +147,7 @@ const updateRoomType = async (req, res) => {
             description,
             price_per_night,
             capacity
-        } = req.body;
+        } = req.body || {};
 
         // ตรวจสอบ ID
         if (!Number.isInteger(typeId) || typeId <= 0) {
@@ -141,22 +157,60 @@ const updateRoomType = async (req, res) => {
             });
         }
 
-        // ตรวจสอบข้อมูลที่จำเป็น
+        // ตรวจสอบชื่อประเภทห้อง
         if (
             typeof type_name !== 'string' ||
             !type_name.trim() ||
-            price_per_night === undefined ||
-            !Number.isFinite(Number(price_per_night)) ||
-            Number(price_per_night) < 0 ||
-            !Number.isInteger(capacity) ||
-            capacity <= 0
+            type_name.trim().length > 100
         ) {
             return res.status(400).json({
                 success: false,
-                message: 'Invalid room type information'
+                message: 'Room type name is required and must not exceed 100 characters'
             });
         }
 
+        // ตรวจสอบ Description
+        if (
+            description !== undefined &&
+            description !== null &&
+            typeof description !== 'string'
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Description must be a string'
+            });
+        }
+
+        // ตรวจสอบราคา
+        const price = Number(price_per_night);
+
+        if (
+            price_per_night === undefined ||
+            price_per_night === null ||
+            price_per_night === '' ||
+            !Number.isFinite(price) ||
+            price < 0 ||
+            price > 999999999
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Price must be a valid non-negative number'
+            });
+        }
+
+        // ตรวจสอบจำนวนผู้เข้าพัก
+        if (
+            !Number.isInteger(capacity) ||
+            capacity <= 0 ||
+            capacity > 100
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Capacity must be a positive integer'
+            });
+        }
+
+        // อัปเดตประเภทห้องพัก
         const result = await pool.query(
             `UPDATE room_types
              SET type_name = $1,
@@ -167,8 +221,8 @@ const updateRoomType = async (req, res) => {
              RETURNING *`,
             [
                 type_name.trim(),
-                description || null,
-                Number(price_per_night),
+                description?.trim() || null,
+                price,
                 capacity,
                 typeId
             ]
@@ -210,6 +264,7 @@ const deleteRoomType = async (req, res) => {
     try {
         const typeId = Number(req.params.id);
 
+        // ตรวจสอบ ID
         if (!Number.isInteger(typeId) || typeId <= 0) {
             return res.status(400).json({
                 success: false,
@@ -217,6 +272,7 @@ const deleteRoomType = async (req, res) => {
             });
         }
 
+        // ลบประเภทห้องพัก
         const result = await pool.query(
             `DELETE FROM room_types
              WHERE type_id = $1

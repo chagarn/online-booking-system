@@ -1,4 +1,3 @@
-
 const jwt = require('jsonwebtoken');
 
 const authenticateToken = (req, res, next) => {
@@ -10,6 +9,16 @@ const authenticateToken = (req, res, next) => {
             return res.status(401).json({
                 success: false,
                 message: 'Access token is required'
+            });
+        }
+
+        // ตรวจสอบว่า JWT_SECRET ถูกตั้งค่าไว้หรือไม่
+        if (!process.env.JWT_SECRET) {
+            console.error('JWT_SECRET is not configured');
+
+            return res.status(500).json({
+                success: false,
+                message: 'Internal server error'
             });
         }
 
